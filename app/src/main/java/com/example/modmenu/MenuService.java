@@ -549,19 +549,14 @@ public class MenuService extends AccessibilityService {
         configList.setOrientation(LinearLayout.VERTICAL);
         body.addView(configList);
         clickerStop = new StopPanel(body, "clk_", true);
+        slider(body, "Target size", R.drawable.reticle, 56, 56, "Penanda");
+        slider(body, "Control bar size", R.drawable.bar_preview, 200, 40, "Toolbar");
+        body.addView(label("Small                      Medium                      Large", 11));
         row(body, new View(ui), art("", R.drawable.btn_cancel, v -> {
             configName.setText(prefs.getString("config", "Config 0"));
             clickerStop.load();
             closeSettings();
         }), art("", R.drawable.btn_save, v -> saveConfig()));
-
-        FrameLayout common = new FrameLayout(ui);
-        common.addView(image(R.drawable.common_header), new FrameLayout.LayoutParams(-1, -1));
-        common.setOnClickListener(v -> closeSettings()); // panah kembali
-        body.addView(common, new LinearLayout.LayoutParams(-1, dp(39)));
-        slider(body, "Target size", R.drawable.reticle, 56, 56, "Penanda");
-        slider(body, "Control bar size", R.drawable.bar_preview, 200, 40, "Toolbar");
-        body.addView(label("Small                      Medium                      Large", 11));
     }
 
     private void slider(LinearLayout body, String title, int res, int w, int h, String name) {
