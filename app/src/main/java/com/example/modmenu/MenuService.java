@@ -931,11 +931,7 @@ public class MenuService extends AccessibilityService {
         hotspot(172, 196, 320, 124, v -> resetScript());
         hotspot(545, 145, 808, 225, v -> pickFolder());
         hotspot(1430, 625, 170, 160, v -> chooseCoordinate());
-        hotspot(1377, 804, 274, 112, v -> {
-            setTyping(false);
-            scriptStop.load();
-            visible(runPopup, true);
-        });
+        hotspot(1377, 804, 274, 112, v -> startScriptFromHotkey());
         for (int i = 0; i < SLOTS.length; i++) {
             String name = SLOTS[i];
             slotButtons[i] = hotspot(i % 2 == 0 ? 170 : 978, 1046 + (i / 2) * 266, 750, 225,
@@ -1157,6 +1153,19 @@ public class MenuService extends AccessibilityService {
         int id = begin();
         stopLater(scriptStop, id);
         launch(source, id, 500);
+    }
+
+    private void startScriptFromHotkey() {
+        setTyping(false);
+        if (editor.getText().toString().trim().isEmpty()) {
+            toast("Script masih kosong");
+            return;
+        }
+        scriptStop.load();
+        scriptControl = true;
+        menuOpen = false;
+        refresh();
+        runEditor();
     }
 
     private void stopLater(StopPanel panel, int id) {
