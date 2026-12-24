@@ -795,8 +795,8 @@ public class MenuService extends AccessibilityService {
         picker.setBackgroundColor(0x44000000);
         picker.setOnTouchListener((v, e) -> {
             if (e.getAction() == MotionEvent.ACTION_UP) {
-                String line = "tap(" + (int) e.getRawX() + ", " + (int) e.getRawY()
-                        + ");\nsleep(500);\n";
+                String line = "tap (" + (int) e.getRawX() + ", " + (int) e.getRawY()
+                        + ");\nsleep (500);\n";
                 int at = Math.max(editor.getSelectionStart(), 0);
                 at = editor.getText().toString().lastIndexOf('\n', at - 1) + 1;
                 editor.getText().insert(at, line);
