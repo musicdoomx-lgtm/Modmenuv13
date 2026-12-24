@@ -26,6 +26,7 @@ import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.PopupMenu;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -89,10 +90,11 @@ public class MenuService extends AccessibilityService {
     private LinearLayout menu, settingsPopup, delayPopup;
     private TextView delayTitle;
     private EditText delayValue;
+    private Button delayUnit;
     private Step editing;
     private int chosenUnit;
-    private final Button[] unitButtons = new Button[3];
-    private static final String[] UNITS = {"ms (milidetik)", "sec (detik)", "min (menit)"};
+    private static final String[] UNITS =
+            {"Millisecond(s)", "Second(s)", "Minute(s)"};
     private static final int[] FACTORS = {1, 1000, 60000};
     private FrameLayout scriptPopup;
     private EditText editor;
@@ -174,20 +176,6 @@ public class MenuService extends AccessibilityService {
         t.setGravity(Gravity.CENTER);
         t.setPadding(dp(4), dp(8), dp(4), dp(8));
         return t;
-    }
-
-    /** Popup dengan judul yang bisa digeser dan tombol tutup. */
-    private LinearLayout popup(String name) {
-        LinearLayout popup = card();
-        TextView title = heading(name);
-        popup.addView(title);
-        popup.setVisibility(View.GONE);
-        WindowManager.LayoutParams lp =
-                params(dp(260), WindowManager.LayoutParams.WRAP_CONTENT, dp(60), dp(130));
-        popup.setTag(lp);
-        draggable(title, popup, lp);
-        wm.addView(popup, lp);
-        return popup;
     }
 
     private ImageView image(int res) {
@@ -877,7 +865,9 @@ public class MenuService extends AccessibilityService {
         sizePanel(settingsPopup);
         sizePanel(runPopup);
         WindowManager.LayoutParams delay = (WindowManager.LayoutParams) delayPopup.getTag();
-        setWindowSize(delayPopup, delay, sized(230, "Popup"), delay.height);
+        int screenWidth = getResources().getDisplayMetrics().widthPixels;
+        setWindowSize(delayPopup, delay, Math.min(sized(320, "Popup"), screenWidth - dp(24)),
+                sized(220, "Popup"));
         sizeScriptPopup();
     }
 
@@ -1478,21 +1468,58 @@ public class MenuService extends AccessibilityService {
     }
 
     private void buildDelayPopup() {
-        delayPopup = popup("JEDA");
-        delayTitle = (TextView) delayPopup.getChildAt(0);
+        delayPopup = new LinearLayout(ui);
+        delayPopup.setOrientation(LinearLayout.VERTICAL);
+        delayPopup.setGravity(Gravity.CENTER);
+        delayPopup.setPadding(dp(14), dp(10), dp(14), dp(12));
+        delayPopup.setBackground(box(0xFF171819, 14));
+        delayPopup.setVisibility(View.GONE);
+
+        delayTitle = new TextView(ui);
+        delayTitle.setText("The delay time before performing the next action");
+        delayTitle.setTextColor(GOLD);
+        delayTitle.setTextSize(17);
+        delayTitle.setTypeface(Typeface.SERIF, Typeface.BOLD);
+        delayTitle.setGravity(Gravity.CENTER);
+        delayTitle.setPadding(dp(8), dp(4), dp(8), dp(8));
+        delayPopup.addView(delayTitle, new LinearLayout.LayoutParams(-1, 0, 1));
+
         delayValue = field("500", "Angka");
         delayValue.setInputType(InputType.TYPE_CLASS_NUMBER);
-        add(delayPopup, delayValue);
-        for (int i = 0; i < UNITS.length; i++) {
-            int unit = i;
-            unitButtons[i] = button(UNITS[i], v -> chooseUnit(unit));
-            add(delayPopup, unitButtons[i]);
-        }
-        add(delayPopup, button("Simpan", v -> saveDelay()));
-        add(delayPopup, button("Batal", v -> {
+        delayValue.setTextSize(24);
+        delayValue.setGravity(Gravity.CENTER);
+        delayValue.setBackground(box(0xFF111213, 8));
+
+        LinearLayout fields = new LinearLayout(ui);
+        fields.setGravity(Gravity.CENTER);
+        fields.addView(delayValue, new LinearLayout.LayoutParams(0, dp(54), 1));
+        delayUnit = button("", v -> showDelayUnits());
+        fields.addView(delayUnit, new LinearLayout.LayoutParams(0, dp(54), 1));
+        LinearLayout.LayoutParams fieldsLp = new LinearLayout.LayoutParams(-1, dp(58));
+        fieldsLp.setMargins(0, dp(6), 0, dp(10));
+        delayPopup.addView(fields, fieldsLp);
+
+        LinearLayout actions = new LinearLayout(ui);
+        actions.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
+        Button cancel = button("CANCEL", v -> {
             setTyping(false);
             visible(delayPopup, false);
-        }));
+        });
+        Button ok = button("OK", v -> saveDelay());
+        LinearLayout.LayoutParams cancelLp = new LinearLayout.LayoutParams(0, dp(44), 1);
+        cancelLp.setMargins(dp(6), 0, dp(6), 0);
+        actions.addView(cancel, cancelLp);
+        LinearLayout.LayoutParams okLp = new LinearLayout.LayoutParams(0, dp(44), 1);
+        okLp.setMargins(dp(6), 0, dp(6), 0);
+        actions.addView(ok, okLp);
+        delayPopup.addView(actions);
+
+        WindowManager.LayoutParams lp =
+                params(dp(320), dp(220), dp(20), dp(140));
+        delayPopup.setTag(lp);
+        draggable(delayTitle, delayPopup, lp);
+        wm.addView(delayPopup, lp);
+        chooseUnit(0);
     }
 
     private void openDelay(View marker) {
@@ -1501,7 +1528,7 @@ public class MenuService extends AccessibilityService {
             Step step = steps.get(i);
             if (step.from != marker && step.to != marker) continue;
             editing = step;
-            delayTitle.setText("JEDA TITIK " + (i + 1));
+            delayTitle.setContentDescription("Jeda titik " + (i + 1));
             delayValue.setText(String.valueOf(step.value));
             chooseUnit(step.unit);
             visible(delayPopup, true);
@@ -1510,9 +1537,19 @@ public class MenuService extends AccessibilityService {
 
     private void chooseUnit(int unit) {
         chosenUnit = unit;
-        for (int i = 0; i < unitButtons.length; i++) {
-            unitButtons[i].setText((i == unit ? "\u25CF " : "\u25CB ") + UNITS[i]);
+        if (delayUnit != null) {
+            delayUnit.setText(UNITS[unit] + "  \u25BE");
         }
+    }
+
+    private void showDelayUnits() {
+        PopupMenu menu = new PopupMenu(ui, delayUnit);
+        for (int i = 0; i < UNITS.length; i++) menu.getMenu().add(0, i, i, UNITS[i]);
+        menu.setOnMenuItemClickListener(item -> {
+            chooseUnit(item.getItemId());
+            return true;
+        });
+        menu.show();
     }
 
     private void saveDelay() {
