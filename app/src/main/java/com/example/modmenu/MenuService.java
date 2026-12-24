@@ -16,6 +16,7 @@ import android.view.ContextThemeWrapper;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.view.accessibility.AccessibilityEvent;
@@ -896,6 +897,8 @@ public class MenuService extends AccessibilityService {
     private static final String[] SLOTS =
             {"fishing", "crafting", "mining", "fletching", "woodcutting", "alchemy"};
     private final View[] slotButtons = new View[SLOTS.length];
+    private String lastSlotTap;
+    private long lastSlotTapTime;
     private LinearLayout fileList;
     private ScrollView fileScroll;
     private String slot = "script_js";
@@ -941,7 +944,7 @@ public class MenuService extends AccessibilityService {
         for (int i = 0; i < SLOTS.length; i++) {
             String name = SLOTS[i];
             slotButtons[i] = hotspot(i % 2 == 0 ? 170 : 978, 1046 + (i / 2) * 266, 750, 225,
-                    v -> openSlot(name));
+                    v -> selectSlot(name));
         }
 
         View close = hotspot(1668, 105, 127, 125, null);
@@ -1008,33 +1011,33 @@ public class MenuService extends AccessibilityService {
         saveEditor();
     }
 
-    /** Mengosongkan editor dan script keenam skill; folder yang ditambahkan ikut dilepas. */
+    /** Mengosongkan script yang sedang dibuka tanpa mengubah script skill lainnya. */
     private void resetScript() {
         setTyping(false);
-        SharedPreferences.Editor edit = prefs.edit()
-                .remove("folder").remove("script_js").remove("js_slot").remove("js_script_js");
-        for (String name : SLOTS) edit.putString("js_" + name, ""); // "" = tetap kosong
-        edit.apply();
-        slot = "script_js";
+        lastSlotTap = null;
+        lastSlotTapTime = 0;
         editor.setText("");
-        fileList.removeAllViews();
         fileScroll.setVisibility(View.GONE);
-        for (View v : slotButtons) v.setSelected(false);
-        toast("Semua script dihapus");
+        saveEditor();
+        toast("Script yang sedang dibuka dikosongkan");
     }
 
-    /** Urutan: file di folder, lalu suntingan tersimpan, lalu contoh bawaan. */
+    /** Urutan: script yang sengaja dikosongkan, file di folder, suntingan, lalu contoh bawaan. */
     private void openSlot(String name) {
         saveEditor();
         setTyping(false);
         try {
+            String saved = prefs.getString("js_" + name, null);
+            if (saved != null && saved.isEmpty()) {
+                showScript(name, "");
+                return;
+            }
             for (Map.Entry<String, Uri> file : folderFiles().entrySet()) {
                 if (file.getKey().toLowerCase(Locale.ROOT).startsWith(name)) {
                     showScript(name, read(file.getValue()));
                     return;
                 }
             }
-            String saved = prefs.getString("js_" + name, null);
             if (saved != null) {
                 showScript(name, saved);
                 return;
@@ -1045,6 +1048,21 @@ public class MenuService extends AccessibilityService {
         } catch (IOException | RuntimeException e) {
             toast("Gagal membuka script: " + e.getMessage());
         }
+    }
+
+    private void selectSlot(String name) {
+        long now = android.os.SystemClock.uptimeMillis();
+        if (name.equals(lastSlotTap)
+                && now - lastSlotTapTime <= ViewConfiguration.getDoubleTapTimeout()) {
+            lastSlotTap = null;
+            lastSlotTapTime = 0;
+            showScript(name, "");
+            toast(name + " dikosongkan");
+            return;
+        }
+        lastSlotTap = name;
+        lastSlotTapTime = now;
+        openSlot(name);
     }
 
     private Map<String, Uri> folderFiles() {
