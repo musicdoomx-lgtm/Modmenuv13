@@ -224,15 +224,11 @@ public class MenuService extends AccessibilityService {
         WindowManager.LayoutParams lp = params(dp(56), dp(56), dp(8), dp(160));
         playButton.setTag(lp);
         View.OnTouchListener drag = draggable(playButton, playButton, lp);
-        boolean[] stopped = new boolean[1];
-        playButton.setOnTouchListener((v, e) -> {
-            if (e.getAction() == MotionEvent.ACTION_DOWN) {
-                stopped[0] = running;
-                if (running) stop(); // berhenti begitu disentuh
-            }
-            return stopped[0] || drag.onTouch(v, e);
+        playButton.setOnTouchListener(drag);
+        playButton.setOnClickListener(v -> {
+            if (running) stop();
+            else runEditor();
         });
-        playButton.setOnClickListener(v -> runEditor());
         playButton.setVisibility(View.GONE);
         wm.addView(playButton, lp);
     }
@@ -799,7 +795,8 @@ public class MenuService extends AccessibilityService {
         picker.setBackgroundColor(0x44000000);
         picker.setOnTouchListener((v, e) -> {
             if (e.getAction() == MotionEvent.ACTION_UP) {
-                String line = "tap(" + (int) e.getRawX() + ", " + (int) e.getRawY() + ");\n";
+                String line = "tap(" + (int) e.getRawX() + ", " + (int) e.getRawY()
+                        + ");\nsleep(500);\n";
                 int at = Math.max(editor.getSelectionStart(), 0);
                 at = editor.getText().toString().lastIndexOf('\n', at - 1) + 1;
                 editor.getText().insert(at, line);
